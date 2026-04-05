@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Progreso</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0b1118;
+    color: #e8f0f8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 1rem;
+  }
+  .wrap { display: flex; align-items: center; gap: 20px; width: 100%; max-width: 520px; }
+  .donut-wrap { position: relative; width: 130px; height: 130px; flex-shrink: 0; }
+  .donut-center {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none;
+  }
+  .semana-num { font-size: 28px; font-weight: 500; color: #a8d4f0; line-height: 1; }
+  .semana-sub { font-size: 10px; color: rgba(232,240,248,0.4); margin-top: 2px; }
+  .etapas { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .etapa {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 8px;
+    border: 0.5px solid rgba(255,255,255,0.07);
+    background: rgba(255,255,255,0.02);
+    transition: all 0.3s;
+  }
+  .etapa.active { border-color: rgba(100,170,230,0.4); background: rgba(100,170,230,0.08); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .etapa-nombre { font-size: 12px; color: rgba(232,240,248,0.75); line-height: 1.3; }
+  .etapa-semanas { font-size: 10px; color: rgba(232,240,248,0.3); }
+  .pillars {
+    display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px;
+  }
+  .pill {
+    font-size: 9px; padding: 3px 8px; border-radius: 20px;
+    border: 0.5px solid rgba(255,255,255,0.12);
+    color: rgba(232,240,248,0.45);
+    background: rgba(255,255,255,0.03);
+  }
+  .bar-wrap { height: 3px; background: rgba(255,255,255,0.07); border-radius: 10px; margin-top: 12px; overflow: hidden; }
+  .bar { height: 3px; border-radius: 10px; background: linear-gradient(90deg, #3a7bd5, #1D9E75); transition: width 1s ease; }
+</style>
+</head>
+<body>
+<div style="width:100%;max-width:520px;">
+  <div class="wrap">
+    <div class="donut-wrap">
+      <canvas id="donutChart"></canvas>
+      <div class="donut-center">
+        <div class="semana-num" id="semanaNum">—</div>
+        <div class="semana-sub">de 12</div>
+      </div>
+    </div>
+    <div class="etapas">
+      <div class="etapa" id="e1">
+        <div class="dot" style="background:#3a7bd5;"></div>
+        <div><div class="etapa-nombre">Cambio inmediato</div><div class="etapa-semanas">Mes 1 · Semanas 1–4</div></div>
+      </div>
+      <div class="etapa" id="e2">
+        <div class="dot" style="background:#1D9E75;"></div>
+        <div><div class="etapa-nombre">Ajuste y consolidación</div><div class="etapa-semanas">Mes 2 · Semanas 5–8</div></div>
+      </div>
+      <div class="etapa" id="e3">
+        <div class="dot" style="background:#EF9F27;"></div>
+        <div><div class="etapa-nombre">Crecimiento y expansión</div><div class="etapa-semanas">Mes 3 · Semanas 9–12</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pillars">
+    <span class="pill">Técnica</span>
+    <span class="pill">Mentalidad</span>
+    <span class="pill">Estructura de negocio</span>
+    <span class="pill">Posicionamiento</span>
+    <span class="pill">Consultoría grupal semanal</span>
+  </div>
+
+  <div class="bar-wrap"><div class="bar" id="bar" style="width:0%"></div></div>
+  <div style="text-align:right;font-size:10px;color:rgba(232,240,248,0.25);margin-top:4px;" id="pct"></div>
+  <div style="text-align:center;font-size:10px;color:rgba(232,240,248,0.2);margin-top:6px;" id="footer"></div>
+</div>
+
+<script>
+const ETAPAS=[{id:'e1',color:'#3a7bd5',n:4},{id:'e2',color:'#1D9E75',n:4},{id:'e3',color:'#EF9F27',n:4}];
+function getIdx(s){return s<=4?0:s<=8?1:2;}
+function buildData(s){
+  const data=[],colors=[];let r=s;
+  ETAPAS.forEach(e=>{
+    const d=Math.min(r,e.n),empty=e.n-d;
+    if(d>0){data.push(d);colors.push(e.color);}
+    if(empty>0){data.push(empty);colors.push('rgba(255,255,255,0.06)');}
+    r=Math.max(0,r-e.n);
+  });
+  return{data,colors};
+}
+const params=new URLSearchParams(window.location.search);
+const inicio=params.get('inicio');
+const nombre=params.get('nombre');
+let semana=1;
+if(inicio){
+  const f=new Date(inicio+'T12:00:00');
+  const dias=Math.floor((new Date()-f)/(1000*60*60*24));
+  semana=Math.min(12,Math.max(1,Math.floor(dias/7)+1));
+  if(nombre) document.getElementById('footer').textContent=decodeURIComponent(nombre)+' · Día '+(dias+1)+' del programa';
+}
+const{data,colors}=buildData(semana);
+new Chart(document.getElementById('donutChart').getContext('2d'),{
+  type:'doughnut',
+  data:{datasets:[{data,backgroundColor:colors,borderWidth:0,hoverOffset:0}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:800}}
+});
+document.getElementById('semanaNum').textContent=semana;
+ETAPAS.forEach((e,i)=>document.getElementById(e.id).classList.toggle('active',i===getIdx(semana)));
+const pct=Math.round((semana/12)*100);
+document.getElementById('bar').style.width=pct+'%';
+document.getElementById('pct').textContent=pct+'% completado';
+</script>
+</body>
+</html>
